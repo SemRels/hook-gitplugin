@@ -65,6 +65,12 @@ func TestPluginBinary(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		hookOut := filepath.Join(root, "hook.out")
+		hook := "#!/bin/sh\nprintf '%s|%s|%s|%s' \"$SEMREL_VERSION\" \"$SEMREL_BRANCH\" \"$SEMREL_PLUGIN_FILES\" \"${SEMREL_PLUGIN:-unset}\" > " + hookOut + "\n"
+		if err := os.WriteFile(filepath.Join(repo, ".git", "hooks", "pre-commit"), []byte(hook), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
 		// The plugin works on the current directory of the process semrel
 		// starts, like the core running in the repository root.
 		t.Chdir(repo)
@@ -110,6 +116,9 @@ func TestPluginBinary(t *testing.T) {
 			Config:    map[string]string{"files": "VERSION", "remote": "origin"},
 		}}); err != nil {
 			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(hookOut); err != nil || string(got) != "1.4.0|main|VERSION|unset" {
+			t.Fatalf("pre-commit hook env = %q (%v)", got, err)
 		}
 		if got := git(t, root, "--git-dir", remote, "log", "-1", "--format=%s", "main"); got != "chore: release 1.4.0" {
 			t.Fatalf("remote main head = %q", got)

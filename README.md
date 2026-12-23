@@ -77,7 +77,10 @@ take precedence over the environment variable.
 ## Release context used
 
 semrel sends the release context with every gRPC call. The plugin reads these
-values from that context only, never from the process environment.
+values from that context only, never from the process environment. The git
+commands it runs (and thus git hooks such as `pre-commit` or `pre-push`) see
+the release context as `SEMREL_*` environment variables and the plugin
+settings as `SEMREL_PLUGIN_<KEY>`, as with the legacy plugin protocol.
 
 | Value | Description |
 | --- | --- |

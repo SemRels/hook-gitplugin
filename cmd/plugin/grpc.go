@@ -32,7 +32,7 @@ func (hooksServer) OnSuccess(ctx context.Context, req *semrelv1.OnSuccessRequest
 	defer cancel()
 
 	var stdout, stderr bytes.Buffer
-	code := run(ctx, sdk.Getenv(req.GetCtx()), &stdout, io.MultiWriter(os.Stderr, &stderr))
+	code := runWithEnv(ctx, sdk.Getenv(req.GetCtx()), childEnv(req.GetCtx()), &stdout, io.MultiWriter(os.Stderr, &stderr))
 
 	report := &semrelv1.ExecutionReport{Output: stdout.String()}
 	if req.GetCtx().GetDryRun() && json.Valid(bytes.TrimSpace(stdout.Bytes())) {

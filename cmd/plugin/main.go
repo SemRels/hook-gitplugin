@@ -49,6 +49,12 @@ type dryRunOutput struct {
 }
 
 func run(ctx context.Context, getenv func(string) string, stdout, stderr io.Writer) int {
+	return runWithEnv(ctx, getenv, nil, stdout, stderr)
+}
+
+// runWithEnv runs the plugin with env as the environment of the git commands
+// (nil means the process environment).
+func runWithEnv(ctx context.Context, getenv func(string) string, env []string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
 	tagName := firstNonEmpty(getenv("SEMREL_PLUGIN_TAG_NAME"), getenv("SEMREL_TAG_NAME"), getenv("SEMREL_VERSION"), getenv("SEMREL_NEXT_VERSION"))
 	versionSource := firstNonEmpty(getenv("SEMREL_VERSION"), getenv("SEMREL_TAG_NAME"), getenv("SEMREL_NEXT_VERSION"), tagName)
@@ -66,6 +72,7 @@ func run(ctx context.Context, getenv func(string) string, stdout, stderr io.Writ
 		Files:         splitFiles(getenv("SEMREL_PLUGIN_FILES")),
 		SignTag:       parseBool(getenv("SEMREL_PLUGIN_SIGN_TAG")),
 		SignedOffBy:   parseBool(getenv("SEMREL_PLUGIN_SIGNED_OFF_BY")),
+		Env:           env,
 	}
 
 	version := normalizeVersion(versionSource, getenv("SEMREL_TAG_PREFIX"))
