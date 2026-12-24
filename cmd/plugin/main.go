@@ -12,12 +12,18 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	plugin "github.com/SemRels/hook-gitplugin/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "hook-gitplugin"
+	pluginSchemaVersion = 1
+)
+
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 type gitPlugin interface {
 	Validate() error
@@ -43,6 +49,12 @@ type dryRunOutput struct {
 }
 
 func run(ctx context.Context, getenv func(string) string, stdout, stderr io.Writer) int {
+	return runWithEnv(ctx, getenv, nil, stdout, stderr)
+}
+
+// runWithEnv runs the plugin with env as the environment of the git commands
+// (nil means the process environment).
+func runWithEnv(ctx context.Context, getenv func(string) string, env []string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
 	tagName := firstNonEmpty(getenv("SEMREL_PLUGIN_TAG_NAME"), getenv("SEMREL_TAG_NAME"), getenv("SEMREL_VERSION"), getenv("SEMREL_NEXT_VERSION"))
 	versionSource := firstNonEmpty(getenv("SEMREL_VERSION"), getenv("SEMREL_TAG_NAME"), getenv("SEMREL_NEXT_VERSION"), tagName)
@@ -60,6 +72,7 @@ func run(ctx context.Context, getenv func(string) string, stdout, stderr io.Writ
 		Files:         splitFiles(getenv("SEMREL_PLUGIN_FILES")),
 		SignTag:       parseBool(getenv("SEMREL_PLUGIN_SIGN_TAG")),
 		SignedOffBy:   parseBool(getenv("SEMREL_PLUGIN_SIGNED_OFF_BY")),
+		Env:           env,
 	}
 
 	version := normalizeVersion(versionSource, getenv("SEMREL_TAG_PREFIX"))
@@ -128,9 +141,13 @@ func run(ctx context.Context, getenv func(string) string, stdout, stderr io.Writ
 }
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	os.Exit(run(ctx, os.Getenv, os.Stdout, os.Stderr))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Hooks:          hooksServer{},
+	})
 }
 
 func maskRemote(raw string) string {
